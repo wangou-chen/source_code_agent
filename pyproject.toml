@@ -1,0 +1,31 @@
+[project]
+name = "source-code-agent"
+version = "0.1.0"
+description = ""
+authors = [{ name = "wangou-chen", email = "xiaohei908a@126.com" }]
+readme = "README.md"
+requires-python = ">=3.10,<3.14"
+dependencies = [
+    "numpy==1.26.4", 
+    "fastapi",
+    "uvicorn",
+    "sqlalchemy",
+    "pymysql",
+    "mysql-connector-python",
+    "python-dotenv",
+    "pillow",
+    "loguru",
+    "httpx",
+    "click",
+    "tqdm",
+    "pdfminer.six",
+    "boto3",
+    "requests"
+]
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"
+
+[tool.poetry]
+packages = [{ include = "source-code-agent" }]
