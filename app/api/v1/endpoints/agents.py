@@ -1,3 +1,4 @@
+from app.domain.session_context import SessionContext
 from fastapi import APIRouter, Depends, HTTPException, Query, status, Body, Header, Request
 from fastapi.responses import StreamingResponse, Response, JSONResponse
 from sqlalchemy.orm import Session
@@ -356,7 +357,6 @@ async def chat_with_agent(
             used_tokens = 0
             sources = []
             web_search_results = []
-            final_messages = []
             processed_file_contents = []  # 存储处理后的文件内容
             has_file_content = False  # 标记是否有文件内容
             
@@ -1304,8 +1304,20 @@ async def chat_with_agent(
                     time.sleep(0.1)
             
             # 添加历史消息和当前用户消息
+            # ====================== ADT 安全消息上下文（实验任务2）======================
+            context = SessionContext()
+
+            # 添加系统提示词
+            if agent.system_prompt:
+                context.add_message({"role": "system", "content": agent.system_prompt})
+
+            # 添加历史消息
             for msg in messages:
-                final_messages.append({"role": msg.role, "content": msg.content})
+                context.add_message({"role": msg.role, "content": msg.content})
+
+            # 使用安全的消息列表（无法被外部篡改）
+            final_messages = context.get_messages()
+            # ==========================================================================
             
             # 打印完整的消息列表，用于调试
             print("发送给模型的完整消息列表:")
@@ -1990,7 +2002,6 @@ async def chat_with_agent_api(
             used_tokens = 0
             sources = []
             web_search_results = []
-            final_messages = []
             
             # 处理上传的文件
             file_ids = chat_request.file_ids or []
@@ -2114,10 +2125,20 @@ async def chat_with_agent_api(
             # 构建消息列表
             final_messages = [{"role": "system", "content": system_prompt}]
             
-            # 添加历史消息
+            # ====================== ADT 安全消息上下文（实验任务2）======================
+            context = SessionContext()
+
+            # 添加系统提示
+            context.add_message({"role": "system", "content": system_prompt})
+
+            # 添加历史消息（自动过滤非法角色）
             for msg in messages:
                 if msg.role in ["user", "assistant", "system"]:
-                    final_messages.append({"role": msg.role, "content": msg.content})
+                    context.add_message({"role": msg.role, "content": msg.content})
+
+            # 安全获取消息（外部无法篡改）
+            final_messages = context.get_messages()
+            # ==========================================================================
             
             # 准备模型参数
             model_params = {
@@ -2337,12 +2358,14 @@ async def share_chat_with_agent(
         
         print(f"分享页面聊天请求: message={message}, fileIds={file_ids}")
         
-        # 构建符合 AgentChatRequest 格式的消息列表
-        messages = []
-        
-        # 添加历史消息
-        # if history:
-        #     messages.extend(history)
+        # 构建符合 AgentChatRequest 格式的消息列表（使用 ADT 防御性封装）
+        from app.domain.session_context import SessionContext
+
+        # 创建 ADT 上下文，替换裸露列表 []
+        context = SessionContext()
+
+        # 从 ADT 获取安全的消息列表
+        messages = context.get_messages()
         
         # 添加当前消息
         if message:
